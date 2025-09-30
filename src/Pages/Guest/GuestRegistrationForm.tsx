@@ -1,19 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import {
-  useEffect,
-  useState,
-  useRef,
-  useCallback,
-  JSXElementConstructor,
-  ReactElement,
-  ReactNode,
-  ReactPortal,
-  useMemo,
-} from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { ApiGuestRegister, ApiGuestUpdate } from "@/services/visitor";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -58,7 +47,11 @@ import {
   Home,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { mockUsers } from "@/features/users.mock";
+import { apiGetHouseCode } from "@/services/house";
+
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { ApiGuestRegister } from "@/services/visitor";
+import socket from "@/socket/socket";
 
 interface FormData {
   full_name: string;
@@ -68,11 +61,44 @@ interface FormData {
 interface FormErrors {
   [key: string]: string;
 }
-interface HouseOption {
+
+type HouseRecord = {
   id: string;
-  label: string;
+  house_code: string;
+  detail_address?: string | null;
+  house_number?: string | null;
+};
+
+type ApiPageMeta = {
+  current_page: number;
+  last_page: number;
+};
+
+type ApiResponse = {
+  status: number;
+  message: string;
+  records: HouseRecord[];
+  pages: {
+    links: {
+      first: string | null;
+      last: string | null;
+      prev: string | null;
+      next: string | null;
+    };
+    meta: ApiPageMeta;
+  };
+};
+
+function useDebounce<T>(value: T, delay = 300) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return v;
 }
 
+/** ===== Util konversi gambar ===== */
 function fileToJpegBase64(
   file: File,
   maxSide = 1280,
@@ -140,6 +166,7 @@ async function dataUrlToResizedJpeg(
   });
 }
 
+/** ===== Kamera dialog ===== */
 function CameraCaptureDialog({
   open,
   onOpenChange,
@@ -226,7 +253,6 @@ function CameraCaptureDialog({
 
     ctx.drawImage(video, 0, 0, w, h);
 
-    // Force JPEG compression for smaller payload
     const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
     onCapture(dataUrl);
     stopStream();
@@ -303,6 +329,38 @@ function CameraCaptureDialog({
   );
 }
 
+type HouseItem = { id: string; label: string; subtitle: string };
+type HousePage = { items: HouseItem[]; page: number; lastPage: number };
+
+async function fetchHouseCodes({
+  pageParam = 1,
+  queryKey,
+  signal,
+}: {
+  pageParam?: number;
+  queryKey: readonly unknown[];
+  signal?: AbortSignal;
+}): Promise<HousePage> {
+  // Safely extract search from queryKey
+  const [, searchObj] = queryKey as [string, { search: string }];
+  const search = searchObj?.search ?? "";
+  const params: Record<string, unknown> = { page: pageParam };
+  if (search) params.search = search;
+
+  const res = await apiGetHouseCode(params, { signal });
+  const data: ApiResponse = res.data;
+
+  return {
+    items: (data.records ?? []).map((r) => ({
+      id: r.id,
+      label: r.house_code,
+      subtitle: r.detail_address ?? r.house_number ?? "",
+    })),
+    page: data.pages.meta.current_page,
+    lastPage: data.pages.meta.last_page,
+  };
+}
+
 function GuestRegistrationForm() {
   const { t } = useTranslation();
   const tt = useCallback(
@@ -312,7 +370,6 @@ function GuestRegistrationForm() {
 
   const location = useLocation();
   const { resident } = (location.state || {}) as { resident?: any };
-  const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
   const [guestImage, setGuestImage] = useState<string>("");
@@ -324,20 +381,47 @@ function GuestRegistrationForm() {
     image: "",
   });
   const [errors, setErrors] = useState<FormErrors>({});
+
   const [open, setOpen] = useState(false);
-  const houseOptions: HouseOption[] = useMemo(
-    () =>
-      mockUsers.map((u) => ({
-        id: u.User,
-        label: u.User,
-      })),
-    []
+  const [houseSearch, setHouseSearch] = useState("");
+  const debouncedHouseSearch = useDebounce(houseSearch, 300);
+  const [selectedHouseLabel, setSelectedHouseLabel] = useState<string>("");
+
+  const {
+    data: housePages,
+    isLoading: housesLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    refetch: refetchHouses,
+  } = useInfiniteQuery<HousePage>({
+    queryKey: ["house-codes", { search: debouncedHouseSearch }] as const,
+    queryFn: ({ pageParam, queryKey, signal }) =>
+      fetchHouseCodes({ pageParam: pageParam as number, queryKey, signal }),
+    getNextPageParam: (last) =>
+      last.page < last.lastPage ? last.page + 1 : undefined,
+    initialPageParam: 1,
+    staleTime: 30_000,
+  });
+
+  const houseItems = useMemo(
+    () => (housePages?.pages ?? []).flatMap((p) => p.items),
+    [housePages]
   );
 
-  const selectedHouse = useMemo(
-    () => houseOptions.find((h) => String(h.id) === String(formData.house_id)),
-    [houseOptions, formData.house_id]
+  const onListScroll = useCallback(
+    (e: React.UIEvent<HTMLDivElement>) => {
+      if (!hasNextPage || isFetchingNextPage) return;
+      const el = e.currentTarget;
+      const nearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 48;
+      if (nearBottom) fetchNextPage();
+    },
+    [hasNextPage, isFetchingNextPage, fetchNextPage]
   );
+
+  useEffect(() => {
+    if (open) refetchHouses();
+  }, [open, refetchHouses]);
 
   const [cameraOpenFor, setCameraOpenFor] = useState<null | "guest">(null);
   const guestFileRef = useRef<HTMLInputElement>(null);
@@ -525,22 +609,42 @@ function GuestRegistrationForm() {
       return;
     }
 
+    if (!socket.connected) {
+      toast.error(
+        tt(
+          "guestForm.toasts.socketDisconnected",
+          "Cannot submit: Not connected to server"
+        ),
+        { duration: 4000 }
+      );
+      return;
+    }
+
     const { ...rest } = formData;
     const submitData = {
       ...rest,
-      birth_date: null,
       image: guestImage,
-      // expired_at: `${visit_date} ${visit_time}:00`,
+      expired_at: new Date(Date.now() + 86400000 + 25200000)
+        .toISOString()
+        .slice(0, 19)
+        .replace("T", " "),
     } as any;
 
     try {
       setLoading(true);
+      const { data: response } = await ApiGuestRegister(submitData);
+      console.log(response, "responseRegister");
+      if (response.status !== 201) {
+        throw new Error(response.message || "Failed to register guest");
+      }
 
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      socket.emit("synchronize-to-device", {
+        ...response?.records,
+        imageBase64: guestImage,
+      });
+
       toast.success(
-        resident?.id
-          ? tt("guestForm.toasts.updSuccess", "Guest updated successfully")
-          : tt("guestForm.toasts.regSuccess", "Guest registered successfully"),
+        tt("guestForm.toasts.regSuccess", "Guest registered successfully"),
         { duration: 3000 }
       );
       setFormData({ full_name: "", house_id: "", image: "" });
@@ -548,54 +652,6 @@ function GuestRegistrationForm() {
       setGuestImagePreview("");
       setErrors({});
       return;
-
-      // let data: {
-      //   status: number;
-      //   message:
-      //     | string
-      //     | number
-      //     | bigint
-      //     | boolean
-      //     | (() => React.ReactNode)
-      //     | ReactElement<unknown, string | JSXElementConstructor<any>>
-      //     | Iterable<ReactNode>
-      //     | ReactPortal
-      //     | Promise<
-      //         | string
-      //         | number
-      //         | bigint
-      //         | boolean
-      //         | ReactPortal
-      //         | ReactElement<unknown, string | JSXElementConstructor<any>>
-      //         | Iterable<ReactNode>
-      //       >;
-      // };
-      // if (resident?.id) {
-      //   const res = await ApiGuestUpdate(resident.id, submitData);
-      //   data = res.data;
-      // } else {
-      //   const res = await ApiGuestRegister(submitData);
-      //   data = res.data;
-      // }
-
-      // if ([200, 201].includes(data.status)) {
-      //   toast.success(data.message as string, { duration: 3000 });
-      //   toast.success(
-      //     resident?.id
-      //       ? tt("guestForm.toasts.updSuccess", "Guest updated successfully")
-      //       : tt(
-      //           "guestForm.toasts.regSuccess",
-      //           "Guest registered successfully"
-      //         ),
-      //     { duration: 3000 }
-      //   );
-
-      //   setFormData({ full_name: "", house_id: "", image: "" });
-      //   setGuestImage("");
-      //   setGuestImagePreview("");
-      //   setErrors({});
-      //   navigate("/", { replace: true });
-      // }
     } catch (err: any) {
       const serverMsg =
         err?.response?.data?.message ||
@@ -632,33 +688,16 @@ function GuestRegistrationForm() {
 
   useEffect(() => {
     if (resident) {
-      let visit_date = "";
-      let visit_time = "";
-      const expiredAt = resident?.resident_houses?.[0]?.expired_at;
-      if (expiredAt) {
-        const [date, time] = expiredAt.split(" ");
-        visit_date = date;
-        visit_time = time ? time.slice(0, 5) : "";
-      }
-
       setFormData((prev) => ({
         ...prev,
         full_name: resident.full_name || "",
-        email: resident.email || null,
-        phone_number: resident.phone_number || "",
-        gender: resident.gender || "",
         house_id: resident.resident_houses?.[0]?.house?.id || "",
-        visit_date,
-        visit_time,
         image: resident?.image_base64 || "",
-        plate_image:
-          resident.resident_houses?.[0]?.guest_vehicles?.[0]
-            ?.plate_image_base64 || "",
-        plate_number:
-          resident.resident_houses?.[0]?.guest_vehicles?.[0]?.plate_number ||
-          "",
       }));
 
+      if (resident?.resident_houses?.[0]?.house?.house_code) {
+        setSelectedHouseLabel(resident.resident_houses[0].house.house_code);
+      }
       if (resident?.image_base64) {
         setGuestImagePreview(`data:image/jpeg;base64,${resident.image_base64}`);
         setGuestImage(resident.image_base64);
@@ -738,6 +777,8 @@ function GuestRegistrationForm() {
                       </p>
                     )}
                   </div>
+
+                  {/* Destination Unit Number */}
                   <div className="space-y-2">
                     <Label
                       htmlFor="destination_unit_number"
@@ -764,9 +805,13 @@ function GuestRegistrationForm() {
                               "border-red-500 focus-visible:ring-red-500"
                           )}
                         >
-                          {selectedHouse ? (
+                          {selectedHouseLabel ? (
                             <span className="font-normal">
-                              {selectedHouse.label}
+                              {selectedHouseLabel}
+                            </span>
+                          ) : formData.house_id ? (
+                            <span className="font-normal">
+                              {formData.house_id}
                             </span>
                           ) : (
                             <span className="font-normal">
@@ -781,32 +826,49 @@ function GuestRegistrationForm() {
                       </PopoverTrigger>
 
                       <PopoverContent className="p-0 w-[var(--radix-popover-trigger-width)]">
-                        <Command>
+                        <Command shouldFilter={false}>
                           <CommandInput
                             placeholder={tt(
                               "guestForm.placeholders.search_house",
                               "Type to search..."
                             )}
                             autoFocus
+                            onValueChange={(v) => setHouseSearch(v)}
                           />
-                          <CommandEmpty>No house found.</CommandEmpty>
-                          <CommandList>
+                          <CommandEmpty>
+                            {housesLoading
+                              ? tt("guestForm.loading", "Loading…")
+                              : tt("guestForm.empty", "No house found.")}
+                          </CommandEmpty>
+
+                          <CommandList
+                            onScroll={onListScroll}
+                            style={{ maxHeight: 320, overflowY: "auto" }}
+                          >
                             <CommandGroup>
-                              {houseOptions.map((house) => (
+                              {houseItems.map((house) => (
                                 <CommandItem
                                   key={house.id}
                                   value={house.label}
                                   onSelect={() => {
                                     handleInputChange("house_id", house.id);
+                                    setSelectedHouseLabel(house.label);
                                     setOpen(false);
                                   }}
                                   className="font-normal aria-selected:font-normal"
                                 >
                                   <div className="flex items-center gap-2">
                                     <Home className="h-4 w-4 text-muted-foreground" />
-                                    <span className="truncate">
-                                      {house.label}
-                                    </span>
+                                    <div className="flex flex-col">
+                                      <span className="truncate">
+                                        {house.label}
+                                      </span>
+                                      {house.subtitle ? (
+                                        <span className="text-xs text-muted-foreground truncate">
+                                          {house.subtitle}
+                                        </span>
+                                      ) : null}
+                                    </div>
                                   </div>
                                   {String(formData.house_id) ===
                                     String(house.id) && (
@@ -814,6 +876,19 @@ function GuestRegistrationForm() {
                                   )}
                                 </CommandItem>
                               ))}
+                              {hasNextPage && (
+                                <div className="p-2 text-center text-xs text-muted-foreground">
+                                  {isFetchingNextPage
+                                    ? tt(
+                                        "guestForm.loadingMore",
+                                        "Loading more…"
+                                      )
+                                    : tt(
+                                        "guestForm.scrollMore",
+                                        "Scroll to load more…"
+                                      )}
+                                </div>
+                              )}
                             </CommandGroup>
                           </CommandList>
                         </Command>

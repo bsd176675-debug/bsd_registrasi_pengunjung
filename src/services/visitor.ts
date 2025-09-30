@@ -18,7 +18,7 @@ export function ApiSearchResident<T>(params: T) {
 }
 
 export function ApiGuestRegister<T>(payload: T) {
-  const url = webService + "public/master/guest-register";
+  const url = webService + "public/master/guest-register-v2";
   const res = axios({
     method: "POST",
     data: payload,

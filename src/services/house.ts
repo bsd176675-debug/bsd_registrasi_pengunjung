@@ -16,3 +16,30 @@ export function ApiGetHouse<T>(params: T) {
   });
   return res;
 }
+
+export function apiGetHouseCode<T extends Record<string, unknown>>(
+  params: T,
+  opts?: { signal?: AbortSignal }
+) {
+  const url = `${webService}public/master/house-code`;
+  return axios({
+    method: "GET",
+    params,
+    url: url,
+    signal: opts?.signal,
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": secretKey,
+    },
+    paramsSerializer: {
+      serialize: (p: Record<string, unknown>) =>
+        Object.entries(p)
+          .filter(([, v]) => v !== undefined && v !== null && v !== "")
+          .map(
+            ([k, v]) =>
+              `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`
+          )
+          .join("&"),
+    },
+  });
+}

@@ -1,5 +1,5 @@
 {
-  "system": "Guest Registration System",
+  "system": "Guest Registration Officer",
   "title": "Residence One BSD",
   "subtitle": "Welcome! Please choose an option below to continue with your registration process.",
   "getStarted": "Get Started",
@@ -19,8 +19,8 @@
   "loginForm": {
     "title": "Login",
     "subtitle": "Enter your credentials to access the system",
-    "username": "Username",
-    "usernamePlaceholder": "Enter your username",
+    "username": "Officer ID",
+    "usernamePlaceholder": "Enter your Officer ID",
     "password": "Password",
     "passwordPlaceholder": "Enter your password",
     "passwordHint": "Password must be at least 6 characters",
@@ -29,12 +29,17 @@
     "errorInvalid": "Please enter a username and a password with at least 6 characters.",
     "error": "Internal Server Error. Please try again later.",
     "loading": "Logging in...",
-    "submit": "Login"
+    "submit": "Login",
+    "success": "Login successful"
   },
   "guestForm": {
-    "appName": "Guest Registration System",
+    "appName": "Guest Registration Officer",
     "title": "Guest Registration",
     "subtitle": "Please fill out all required information below",
+    "loading": "Loading...",
+    "empty": "No data available",
+    "loadingMore": "Loading more…",
+    "scrollMore": "Scroll to load more…",
     "sections": {
       "personal": {
         "title": "Personal Information",
@@ -51,7 +56,9 @@
       "photo": {
         "title": "Photo Upload",
         "desc": "Upload guest and vehicle photos"
-      }
+      },
+      "loading": "Loading...",
+      "empty": "No data available"
     },
     "fields": {
       "full_name": "Full Name",
@@ -79,8 +86,6 @@
       "select_house": "Select destionation house",
       "search_house": "Type to search..."
     },
-    "loading": { "houses": "Loading houses..." },
-    "empty": { "house": "No house found." },
     "hints": {
       "maxSize": "Max 5MB • JPG, PNG supported",
       "expiredVisit": "Expired Visit:"
@@ -111,7 +116,8 @@
       "selectImage": "Please select an image file (e.g., JPEG, PNG, etc.)",
       "sizeExceeded": "Image size exceeds 5MB",
       "selectSmaller": "Please select an image file less than 5MB",
-      "uploadFailed": "Failed to upload image"
+      "uploadFailed": "Failed to upload image",
+      "socketDisconnected": "Cannot submit: Not connected to server"
     },
     "errors": {
       "full_name": {

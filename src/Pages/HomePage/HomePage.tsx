@@ -198,9 +198,9 @@ export default function HomePage() {
                     )}
                   </button>
                 </div>
-                <p className="text-xs text-muted-foreground">
+                {/* <p className="text-xs text-muted-foreground">
                   {t("loginForm.passwordHint")}
-                </p>
+                </p> */}
               </div>
 
               {formError ? (

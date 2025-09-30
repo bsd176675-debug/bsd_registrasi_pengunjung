@@ -1,5 +1,5 @@
 {
-  "system": "Sistem Pendaftaran Tamu",
+  "system": "Petugas Registrasi Tamu Kunjungan",
   "title": "Residence One BSD",
   "subtitle": "Selamat datang! Silakan pilih salah satu opsi di bawah ini untuk melanjutkan proses pendaftaran Anda.",
   "getStarted": "Mulai",
@@ -17,10 +17,10 @@
   "back": "Kembali ke Opsi",
   "noData": "Data tidak ditemukan. Silakan coba lagi atau daftar baru.",
   "loginForm": {
-    "title": "Masuk",
+    "title": "Login Petugas",
     "subtitle": "Masukkan kredensial Anda untuk mengakses sistem",
-    "username": "Nama Pengguna",
-    "usernamePlaceholder": "Masukkan nama pengguna Anda",
+    "username": "ID Petugas",
+    "usernamePlaceholder": "Masukkan ID Petugas Anda",
     "password": "Kata Sandi",
     "passwordPlaceholder": "Masukkan kata sandi Anda",
     "passwordHint": "Kata sandi minimal 6 karakter",
@@ -29,12 +29,17 @@
     "errorInvalid": "Silakan masukkan nama pengguna dan kata sandi dengan minimal 6 karakter.",
     "error": "Kesalahan Server Internal. Silakan coba lagi nanti.",
     "loading": "Masuk...",
-    "submit": "Masuk"
+    "submit": "Masuk",
+    "success": "Berhasil masuk"
   },
   "guestForm": {
-    "appName": "Sistem Pendaftaran Tamu",
+    "appName": "Petugas Registrasi Tamu Kunjungan",
     "title": "Pendaftaran Tamu",
     "subtitle": "Silakan lengkapi semua informasi yang diperlukan di bawah ini",
+    "loading": "Memuat...",
+    "empty": "Data tidak tersedia",
+    "loadingMore": "Memuat lebih banyak…",
+    "scrollMore": "Gulir untuk memuat lebih banyak…",
     "sections": {
       "personal": {
         "title": "Informasi Pribadi",
@@ -79,8 +84,7 @@
       "select_house": "Pilih nomor rumah tujuan",
       "search_house": "Ketik untuk mencari..."
     },
-    "loading": { "houses": "Memuat data rumah..." },
-    "empty": { "house": "Rumah tidak ditemukan." },
+
     "hints": {
       "maxSize": "Maks 5MB • mendukung JPG, PNG",
       "expiredVisit": "Kunjungan Kedaluwarsa:"
@@ -111,7 +115,8 @@
       "selectImage": "Pilih berkas gambar (mis. JPEG, PNG, dll.)",
       "sizeExceeded": "Ukuran gambar melebihi 5MB",
       "selectSmaller": "Pilih berkas gambar kurang dari 5MB",
-      "uploadFailed": "Gagal mengunggah gambar"
+      "uploadFailed": "Gagal mengunggah gambar",
+      "socketDisconnected": "Gagal mengirim: Tidak terhubung ke server"
     },
     "errors": {
       "full_name": {
