@@ -11,7 +11,7 @@ const socket = io(import.meta.env.VITE_API_BASE_SOCKET_URL, {
 });
 
 socket.on("connect", () => {
-  console.log("Connected to socket server");
+  console.log("Connected to socket server berhasil");
 });
 socket.on("disconnect", () => {
   console.log("Disconnected from socket server");
