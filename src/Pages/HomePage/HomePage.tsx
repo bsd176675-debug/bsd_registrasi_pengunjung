@@ -9,7 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { User, Lock, LogIn, EyeOff, Eye } from "lucide-react";
+import { User, Lock, LogIn, EyeOff, Eye, Sparkles } from "lucide-react";
 import Logo from "../../assets/logo.png";
 import { useTranslation } from "react-i18next";
 import "flag-icons/css/flag-icons.min.css";
@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { ApiLogin } from "@/services/auth";
 import Cookies from "js-cookie";
 
-export default function HomePage() {
+const HomePage = () => {
   const [showLangMenu, setShowLangMenu] = useState(false);
   const { t, i18n } = useTranslation();
 
@@ -61,11 +61,6 @@ export default function HomePage() {
       } else {
         throw new Error(response.message || t("loginForm.error"));
       }
-      // await new Promise((resolve) => setTimeout(resolve, 1500));
-      // if (username != "sec-001" && password != "rs1bsd01") {
-      //   throw new Error("Invalid username or password.");
-      // }
-      // navigate("/guest-form");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : t("loginForm.error"));
     } finally {
@@ -80,86 +75,103 @@ export default function HomePage() {
   };
 
   return (
-    <div className="relative flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 p-6">
+    <div className="relative flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-cyan-50 via-blue-50 to-indigo-50 p-6 overflow-hidden">
+      {/* Decorative Background Elements */}
+      <div className="absolute top-0 left-0 w-96 h-96 bg-gradient-to-br from-cyan-400/20 to-blue-400/20 rounded-full blur-3xl animate-pulse" />
+      <div
+        className="absolute bottom-0 right-0 w-96 h-96 bg-gradient-to-br from-indigo-400/20 to-purple-400/20 rounded-full blur-3xl animate-pulse"
+        style={{ animationDelay: "1s" }}
+      />
+      <div
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 bg-gradient-to-br from-teal-400/10 to-emerald-400/10 rounded-full blur-3xl animate-pulse"
+        style={{ animationDelay: "0.5s" }}
+      />
+
       <div className="absolute top-4 right-6 z-50">
         <button
           onClick={() => setShowLangMenu(!showLangMenu)}
-          className="flex items-center gap-2 px-3 py-2 bg-white rounded-lg shadow hover:bg-slate-100 transition"
+          className="flex items-center gap-2 px-4 py-2.5 bg-white/80 backdrop-blur-md rounded-xl shadow-lg hover:shadow-xl hover:bg-white transition-all duration-300 border border-cyan-200/50"
         >
           <span
-            className={`fi fi-${i18n.language === "en" ? "us" : "id"}`}
+            className={`fi fi-${i18n.language === "en" ? "us" : "id"} text-lg`}
           ></span>
-          <span className="text-sm font-medium text-slate-700">
+          <span className="text-sm font-semibold bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent">
             {i18n.language === "en" ? "English" : "Indonesia"}
           </span>
         </button>
 
         {showLangMenu && (
-          <div className="absolute right-0 mt-2 w-36 bg-white rounded-lg shadow-lg border border-slate-200 overflow-hidden">
+          <div className="absolute right-0 mt-2 w-40 bg-white/90 backdrop-blur-lg rounded-xl shadow-2xl border border-cyan-200/50 overflow-hidden">
             <button
               onClick={() => changeLang("en")}
-              className="flex items-center gap-2 w-full px-4 py-2 hover:bg-slate-100 text-left"
+              className="flex items-center gap-3 w-full px-4 py-3 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50 text-left transition-all duration-200"
             >
-              <span className="fi fi-us"></span> English
+              <span className="fi fi-us text-lg"></span>
+              <span className="font-medium text-slate-700">English</span>
             </button>
             <button
               onClick={() => changeLang("id")}
-              className="flex items-center gap-2 w-full px-4 py-2 hover:bg-slate-100 text-left"
+              className="flex items-center gap-3 w-full px-4 py-3 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50 text-left transition-all duration-200"
             >
-              <span className="fi fi-id"></span> Indonesia
+              <span className="fi fi-id text-lg"></span>
+              <span className="font-medium text-slate-700">Indonesia</span>
             </button>
           </div>
         )}
       </div>
 
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-4">
-          <div className="mx-auto rounded-2xl flex items-center justify-center">
+      <div className="w-full max-w-md space-y-6 relative z-10">
+        <div className="text-center space-y-5">
+          <div className="mx-auto rounded-3xl flex items-center justify-center p-4">
             <img
               src={Logo}
               alt="Residence One BSD Logo"
-              className="w-34 h-34 drop-shadow-md"
+              className="w-32 h-32 drop-shadow-2xl"
             />
           </div>
 
-          <div className="space-y-2">
-            <Badge variant="secondary" className="text-xs font-medium">
+          <div className="space-y-3">
+            <Badge
+              variant="secondary"
+              className="text-xs font-bold px-4 py-1.5 bg-gradient-to-r from-cyan-500 to-blue-500 text-white border-0 shadow-lg hover:shadow-xl transition-shadow duration-300"
+            >
+              <Sparkles className="w-3 h-3 mr-1 inline" />
               {t("system")}
             </Badge>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-4xl font-black bg-gradient-to-r from-cyan-600 via-blue-600 to-indigo-600 bg-clip-text text-transparent tracking-tight">
               {t("title")}
             </h1>
           </div>
         </div>
 
-        <Card className="border border-border bg-card shadow-sm">
-          <CardHeader className="text-center pb-4">
-            <CardTitle className="text-xl text-foreground flex items-center justify-center gap-2">
-              <LogIn className="w-5 h-5" />
+        <Card className="border-2 border-cyan-200/50 bg-white/80 backdrop-blur-xl shadow-2xl hover:shadow-cyan-200/50 transition-shadow duration-300">
+          <CardHeader className="text-center pb-4 space-y-2">
+            <CardTitle className="text-2xl font-bold bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent flex items-center justify-center gap-2">
+              <LogIn className="w-6 h-6 text-cyan-500" />
               {t("loginForm.title")}
             </CardTitle>
-            <CardDescription className="text-muted-foreground text-[0.8rem]">
+            <CardDescription className="text-slate-600 text-sm font-medium">
               {t("loginForm.subtitle")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <form onSubmit={handleLogin} className="space-y-4" noValidate>
+            <div className="space-y-5">
               <div className="space-y-2">
                 <label
                   htmlFor="username"
-                  className="text-sm font-medium text-foreground"
+                  className="text-sm font-bold text-slate-700"
                 >
                   {t("loginForm.username")}
                 </label>
-                <div className="relative">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <div className="relative group">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-cyan-400 group-focus-within:text-cyan-600 transition-colors" />
                   <Input
                     id="username"
                     placeholder={t("loginForm.usernamePlaceholder")}
                     autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="h-11 pl-10"
+                    className="h-12 pl-11 border-2 border-cyan-200/50 focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100 bg-white/50 backdrop-blur-sm transition-all duration-300 rounded-xl font-medium"
                   />
                 </div>
               </div>
@@ -167,12 +179,12 @@ export default function HomePage() {
               <div className="space-y-2">
                 <label
                   htmlFor="password"
-                  className="text-sm font-medium text-foreground"
+                  className="text-sm font-bold text-slate-700"
                 >
                   {t("loginForm.password")}
                 </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <div className="relative group">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-blue-400 group-focus-within:text-blue-600 transition-colors" />
                   <Input
                     id="password"
                     type={showPassword ? "text" : "password"}
@@ -180,7 +192,13 @@ export default function HomePage() {
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="h-11 pl-10"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && isValid && !isSubmitting) {
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                        handleLogin(e as any);
+                      }
+                    }}
+                    className="h-12 pl-11 pr-11 border-2 border-blue-200/50 focus:border-blue-400 focus:ring-4 focus:ring-blue-100 bg-white/50 backdrop-blur-sm transition-all duration-300 rounded-xl font-medium"
                   />
                   <button
                     type="button"
@@ -189,50 +207,59 @@ export default function HomePage() {
                     }
                     onClick={() => setShowPassword((prev) => !prev)}
                     onMouseDown={(e) => e.preventDefault()}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-blue-400 hover:text-blue-600 transition-colors"
                   >
                     {showPassword ? (
-                      <EyeOff className="w-4 h-4" />
+                      <EyeOff className="w-5 h-5" />
                     ) : (
-                      <Eye className="w-4 h-4" />
+                      <Eye className="w-5 h-5" />
                     )}
                   </button>
                 </div>
-                {/* <p className="text-xs text-muted-foreground">
-                  {t("loginForm.passwordHint")}
-                </p> */}
               </div>
 
               {formError ? (
-                <p
-                  className="text-sm text-destructive"
+                <div
+                  className="p-3 bg-red-50 border-2 border-red-200 rounded-xl"
                   role="alert"
                   aria-live="polite"
                 >
-                  {formError}
-                </p>
+                  <p className="text-sm text-red-600 font-semibold">
+                    {formError}
+                  </p>
+                </div>
               ) : null}
 
-              <div className="grid grid-cols-1">
+              <div className="grid grid-cols-1 pt-2">
                 <Button
-                  type="submit"
+                  onClick={handleLogin}
                   disabled={!isValid || isSubmitting}
-                  className="h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-md hover:shadow-lg transition hover:cursor-pointer disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center"
+                  className="h-13 rounded-xl bg-gradient-to-r from-purple-500 via-pink-500 to-blue-500 hover:from-purple-600 hover:via-pink-600 hover:to-blue-600 text-white font-bold shadow-xl hover:shadow-2xl hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed flex items-center justify-center text-base"
                 >
                   {isSubmitting ? (
                     <span className="inline-flex items-center gap-2">
-                      <span className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
+                      <span className="w-5 h-5 border-3 border-white border-t-transparent rounded-full animate-spin" />
                       {t("loginForm.loading")}
                     </span>
                   ) : (
-                    t("loginForm.submit")
+                    <span className="inline-flex items-center gap-2">
+                      <LogIn className="w-5 h-5" />
+                      {t("loginForm.submit")}
+                    </span>
                   )}
                 </Button>
               </div>
-            </form>
+            </div>
           </CardContent>
         </Card>
+
+        {/* Decorative bottom text */}
+        <p className="text-center text-sm font-semibold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+          ✨ Welcome to Residence One BSD ✨
+        </p>
       </div>
     </div>
   );
-}
+};
+
+export default HomePage;
