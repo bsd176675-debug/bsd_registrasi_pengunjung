@@ -16,6 +16,7 @@
   "new": "New",
   "back": "Back to Options",
   "noData": "No data found. Please try again or register as a new guest.",
+  "footer_text": "✨ Welcome to Residence One BSD ✨",
   "loginForm": {
     "title": "Login",
     "subtitle": "Enter your credentials to access the system",
@@ -30,11 +31,17 @@
     "error": "Internal Server Error. Please try again later.",
     "loading": "Logging in...",
     "submit": "Login",
-    "success": "Login successful"
+    "success": "Login successful",
+    "forgotPassword": "Forgot Password?",
+    "or": "or",
+    "noAccount": "Don’t have an account?",
+    "register": "Sign up",
+    "createAccountCta": "Create Account"
   },
   "guestForm": {
     "appName": "Guest Registration Officer",
     "title": "Guest Registration",
+    "title_register": "Officer Registration",
     "subtitle": "Please fill out all required information below",
     "loading": "Loading...",
     "empty": "No data available",
@@ -43,7 +50,8 @@
     "sections": {
       "personal": {
         "title": "Personal Information",
-        "desc": "Basic details about the guest"
+        "desc": "Basic details about the guest",
+        "desc_officer": "Basic details about the officer"
       },
       "vehicle": {
         "title": "Vehicle & Location",
@@ -55,7 +63,8 @@
       },
       "photo": {
         "title": "Photo Upload",
-        "desc": "Upload guest and vehicle photos"
+        "desc": "Upload guest photos",
+        "desc_officer": "Upload your profile photo"
       },
       "loading": "Loading...",
       "empty": "No data available"
@@ -72,7 +81,11 @@
       "visit_date": "Expired Date",
       "visit_time": "Expired Time",
       "searchHouse": "Search house...",
-      "selectHouse": "Select house number"
+      "selectHouse": "Select house number",
+      "staff_id": "Officer ID",
+      "username": "username",
+      "password": "password",
+      "password_confirmation": "confirm password"
     },
     "gender": {
       "male": "Male",
@@ -84,7 +97,11 @@
       "email": "email@example.com",
       "plate": "e.g. B1234XYZ",
       "select_house": "Select destionation house",
-      "search_house": "Type to search..."
+      "search_house": "Type to search...",
+      "staff_id": "Enter your Officer ID",
+      "username": "Enter your username",
+      "password": "Enter your password",
+      "password_confirmation": "Re-enter your password"
     },
     "hints": {
       "maxSize": "Max 5MB • JPG, PNG supported",
@@ -104,7 +121,9 @@
       "register": "Register",
       "update": "Update",
       "registering": "Registering...",
-      "updating": "Updating..."
+      "updating": "Updating...",
+      "backLabel": "Back to",
+      "previousPage": "Previous Page"
     },
     "toasts": {
       "fillRequired": "Please fill in all required fields",
@@ -137,6 +156,23 @@
         "required": "Plate number is required",
         "max": "Plate number cannot exceed 10 characters"
       },
+      "staff_id": {
+        "required": "Officer ID is required"
+      },
+      "username": {
+        "required": "Username is required",
+        "min": "Username must be at least 4 characters",
+        "max": "Username cannot exceed 20 characters"
+      },
+      "password": {
+        "required": "Password is required",
+        "min": "Password must be at least 6 characters",
+        "max": "Password cannot exceed 20 characters"
+      },
+      "password_confirmation": {
+        "required": "Please confirm your password",
+        "mismatch": "Passwords do not match"
+      },
       "house_id": "Please select house number",
       "visit_date": "Visit date is required",
       "visit_time": "Visit time is required"
@@ -148,6 +184,82 @@
       "capture": "Capture",
       "accessDenied": "Camera access was denied. Please allow camera access.",
       "accessFailed": "Failed to access camera. Check device/permissions/HTTPS."
+    }
+  },
+  "common": {
+    "guest": "Guest",
+    "profile": "Profile",
+    "logout": "Logout",
+    "cancel": "Cancel",
+    "language": "Language"
+  },
+  "visitorSelection": {
+    "topbar": {
+      "signedInAs": "Signed in as"
+    },
+    "header": "Visitor Management",
+    "subtitle": "Choose an option to continue",
+    "cards": {
+      "register": {
+        "title": "Visitor Registration",
+        "desc": "Register new visitors and create entry records for guests visiting the residence"
+      },
+      "history": {
+        "title": "Registration History",
+        "desc": "View and manage all visitor registration records and entry history"
+      }
+    },
+    "actions": {
+      "getStarted": "Get Started",
+      "viewHistory": "View History"
+    },
+    "footer": "✨ Secure & Efficient Visitor Management System ✨",
+    "logoutConfirm": {
+      "title": "Sign out of this session?",
+      "body": "You will be signed out and will need to log in again."
+    }
+  },
+  "forgot": {
+    "title": "Account Recovery",
+    "logoAlt": "Logo",
+    "fields": {
+      "username": {
+        "label": "Username",
+        "placeholder": "Enter your username"
+      },
+      "staffId": {
+        "label": "Staff ID (ID Petugas)",
+        "placeholder": "Enter your staff ID"
+      },
+      "newPassword": {
+        "label": "New Password",
+        "placeholder": "Enter your new password"
+      },
+      "confirmPassword": {
+        "label": "Confirm Password",
+        "placeholder": "Confirm your new password"
+      }
+    },
+    "hints": {
+      "passwordRule": "Password must be at least 8 characters long"
+    },
+    "buttons": {
+      "submit": "Reset Password",
+      "submitting": "Resetting Password..."
+    },
+    "toast": {
+      "mismatch": {
+        "title": "Password Mismatch",
+        "desc": "Passwords do not match. Please try again."
+      },
+      "success": {
+        "title": "Password Reset Successful",
+        "desc": "Your password has been updated successfully."
+      }
+    },
+    "a11y": {
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
     }
   }
 }

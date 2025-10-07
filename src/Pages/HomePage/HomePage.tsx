@@ -10,13 +10,14 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { User, Lock, LogIn, EyeOff, Eye, Sparkles } from "lucide-react";
-import Logo from "../../assets/logo.png";
+import Logo from "@/assets/logo.png";
 import { useTranslation } from "react-i18next";
 import "flag-icons/css/flag-icons.min.css";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { ApiLogin } from "@/services/auth";
 import Cookies from "js-cookie";
+import axios from "axios";
 
 const HomePage = () => {
   const [showLangMenu, setShowLangMenu] = useState(false);
@@ -57,12 +58,14 @@ const HomePage = () => {
           }),
           { expires: 1 / 24 }
         );
-        navigate("/guest-form");
+        navigate("/visitor-portal");
       } else {
         throw new Error(response.message || t("loginForm.error"));
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : t("loginForm.error"));
+      if (axios.isAxiosError(err)) {
+        toast.error(err.response?.data?.message || t("loginForm.error"));
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -175,7 +178,6 @@ const HomePage = () => {
                   />
                 </div>
               </div>
-
               <div className="space-y-2">
                 <label
                   htmlFor="password"
@@ -217,7 +219,11 @@ const HomePage = () => {
                   </button>
                 </div>
               </div>
-
+              <div className="text-sm text-right text-blue-600">
+                <Link to="/forgot-password">
+                  {t("loginForm.forgotPassword")}
+                </Link>
+              </div>
               {formError ? (
                 <div
                   className="p-3 bg-red-50 border-2 border-red-200 rounded-xl"
@@ -229,7 +235,6 @@ const HomePage = () => {
                   </p>
                 </div>
               ) : null}
-
               <div className="grid grid-cols-1 pt-2">
                 <Button
                   onClick={handleLogin}
@@ -248,14 +253,31 @@ const HomePage = () => {
                     </span>
                   )}
                 </Button>
+                <div className="mt-4 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
+                  <span className="text-xs text-slate-500">
+                    {t("loginForm.or")}
+                  </span>
+                  <div className="h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
+                </div>
+
+                <div className="grid gap-3">
+                  <Link to="/register" className="w-full">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full h-12 rounded-xl border-2 border-cyan-200/60 hover:bg-cyan-50/60"
+                    >
+                      {t("loginForm.createAccountCta")}
+                    </Button>
+                  </Link>
+                </div>
               </div>
             </div>
           </CardContent>
         </Card>
-
-        {/* Decorative bottom text */}
         <p className="text-center text-sm font-semibold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-          ✨ Welcome to Residence One BSD ✨
+          {t("footer_text")}
         </p>
       </div>
     </div>

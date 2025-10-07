@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +45,7 @@ import {
   RefreshCcw,
   ChevronsUpDown,
   Home,
+  ArrowLeft,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { apiGetHouseCode } from "@/services/house";
@@ -369,6 +370,7 @@ function GuestRegistrationForm() {
   );
 
   const location = useLocation();
+  const navigate = useNavigate();
   const { resident } = (location.state || {}) as { resident?: any };
 
   const [loading, setLoading] = useState(false);
@@ -648,6 +650,7 @@ function GuestRegistrationForm() {
         { duration: 3000 }
       );
       setFormData({ full_name: "", house_id: "", image: "" });
+      setSelectedHouseLabel("");
       setGuestImage("");
       setGuestImagePreview("");
       setErrors({});
@@ -708,6 +711,25 @@ function GuestRegistrationForm() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-4 md:p-6">
       <div className="mx-auto max-w-4xl">
+        <div className="mb-6">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="group inline-flex items-center gap-3 px-4 py-3 bg-white/90 backdrop-blur-sm rounded-xl border border-gray-200 hover:border-blue-300 shadow-sm hover:shadow-lg transition-all duration-300 ease-out hover:-translate-y-0.5"
+          >
+            <div className="relative w-10 h-10 flex items-center justify-center rounded-lg bg-gradient-to-br from-gray-100 to-gray-50 group-hover:from-blue-500 group-hover:to-purple-600 transition-all duration-300">
+              <ArrowLeft className="w-5 h-5 text-gray-600 group-hover:text-white transition-all duration-300 group-hover:scale-110" />
+            </div>
+            <div className="flex flex-col items-start">
+              <span className="text-xs text-gray-500 group-hover:text-gray-600 font-medium transition-colors duration-200">
+                {tt("guestForm.buttons.backLabel", "Kembali ke")}{" "}
+              </span>
+              <span className="text-sm font-semibold text-gray-800 group-hover:text-blue-600 transition-colors duration-200">
+                {tt("guestForm.buttons.previousPage", "Halaman sebelumnya")}
+              </span>
+            </div>
+          </button>
+        </div>
         <Card className="shadow-xl border-0 bg-white/80 backdrop-blur-sm">
           <CardHeader className="text-center space-y-2 pb-8">
             <div className="mx-auto w-16 h-16 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center mb-4">
@@ -741,7 +763,7 @@ function GuestRegistrationForm() {
                     </h3>
                     <p className="text-sm text-muted-foreground">
                       {tt(
-                        "guestForm.sections.personal.desc",
+                        "guestForm.sections.personal.desc_officer",
                         "Basic details about the guest"
                       )}
                     </p>
@@ -918,8 +940,8 @@ function GuestRegistrationForm() {
                     </h3>
                     <p className="text-sm text-muted-foreground">
                       {tt(
-                        "guestForm.sections.photo.desc",
-                        "Upload guest and vehicle photos"
+                        "guestForm.sections.photo.desc_off",
+                        "Upload guest photos"
                       )}
                     </p>
                   </div>

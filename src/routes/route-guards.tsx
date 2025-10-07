@@ -8,5 +8,5 @@ export function RequireAuth() {
 
 export function PublicOnly() {
   const auth = getAuth();
-  return auth ? <Navigate to="/guest-form" replace /> : <Outlet />;
+  return auth ? <Navigate to="/visitor-portal" replace /> : <Outlet />;
 }

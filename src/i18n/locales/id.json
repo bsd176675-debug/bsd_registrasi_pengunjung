@@ -16,6 +16,7 @@
   "new": "Baru",
   "back": "Kembali ke Opsi",
   "noData": "Data tidak ditemukan. Silakan coba lagi atau daftar baru.",
+  "footer_text": "   ✨ Selamat Datang di Residence One BSD ✨",
   "loginForm": {
     "title": "Login Petugas",
     "subtitle": "Masukkan kredensial Anda untuk mengakses sistem",
@@ -30,11 +31,17 @@
     "error": "Kesalahan Server Internal. Silakan coba lagi nanti.",
     "loading": "Masuk...",
     "submit": "Masuk",
-    "success": "Berhasil masuk"
+    "success": "Berhasil masuk",
+    "forgotPassword": "Lupa kata sandi?",
+    "or": "atau",
+    "noAccount": "Belum punya akun?",
+    "register": "Daftar",
+    "createAccountCta": "Buat Akun"
   },
   "guestForm": {
     "appName": "Petugas Registrasi Tamu Kunjungan",
     "title": "Pendaftaran Tamu",
+    "title_register": "Pendaftaran Petugas",
     "subtitle": "Silakan lengkapi semua informasi yang diperlukan di bawah ini",
     "loading": "Memuat...",
     "empty": "Data tidak tersedia",
@@ -43,7 +50,8 @@
     "sections": {
       "personal": {
         "title": "Informasi Pribadi",
-        "desc": "Detail dasar tentang tamu"
+        "desc": "Detail dasar tentang tamu",
+        "desc_officer": "Detail dasar tentang petugas"
       },
       "vehicle": {
         "title": "Kendaraan & Lokasi",
@@ -55,7 +63,8 @@
       },
       "photo": {
         "title": "Unggah Foto",
-        "desc": "Unggah foto tamu dan kendaraan"
+        "desc": "Unggah foto tamu",
+        "desc_officer": "Unggah foto petugas"
       }
     },
     "fields": {
@@ -70,7 +79,11 @@
       "visit_date": "Tanggal Kedaluwarsa",
       "visit_time": "Waktu Kedaluwarsa",
       "searchHouse": "Cari rumah...",
-      "selectHouse": "Pilih nomor rumah"
+      "selectHouse": "Pilih nomor rumah",
+      "staff_id": "ID Petugas",
+      "username": "Username",
+      "password": "Kata sandi",
+      "password_confirmation": "Ulangi kata sandi"
     },
     "gender": {
       "male": "Laki-laki",
@@ -82,7 +95,11 @@
       "email": "email@contoh.com",
       "plate": "contoh, B1234XYZ",
       "select_house": "Pilih nomor rumah tujuan",
-      "search_house": "Ketik untuk mencari..."
+      "search_house": "Ketik untuk mencari...",
+      "staff_id": "Masukkan ID Petugas",
+      "username": "Masukkan nama pengguna",
+      "password": "Masukkan kata sandi",
+      "password_confirmation": "Ulangi kata sandi"
     },
 
     "hints": {
@@ -103,11 +120,13 @@
       "register": "Daftarkan",
       "update": "Perbarui",
       "registering": "Mendaftarkan...",
-      "updating": "Memperbarui..."
+      "updating": "Memperbarui...",
+      "backLabel": "Kembali ke",
+      "previousPage": "Halaman sebelumnya"
     },
     "toasts": {
       "fillRequired": "Silakan isi semua bidang yang wajib",
-      "uploadBoth": "Silakan unggah foto tamu dan plat",
+      "uploadBoth": "Silakan unggah foto tamu",
       "regSuccess": "Pendaftaran tamu berhasil",
       "updSuccess": "Perbarui tamu berhasil",
       "regFailed": "Gagal mendaftarkan tamu",
@@ -138,7 +157,20 @@
       },
       "house_id": "Silakan pilih nomor rumah",
       "visit_date": "Tanggal kunjungan wajib diisi",
-      "visit_time": "Waktu kunjungan wajib diisi"
+      "visit_time": "Waktu kunjungan wajib diisi",
+      "staff_id": { "required": "ID Petugas wajib diisi" },
+      "username": {
+        "required": "Username wajib diisi",
+        "min": "Minimal 3 karakter"
+      },
+      "password": {
+        "required": "Password wajib diisi",
+        "min": "Minimal 6 karakter"
+      },
+      "password_confirmation": {
+        "required": "Konfirmasi password wajib diisi",
+        "mismatch": "Password tidak sama"
+      }
     },
     "camera": {
       "title": "Ambil foto",
@@ -147,6 +179,82 @@
       "capture": "Ambil",
       "accessDenied": "Akses kamera ditolak. Mohon izinkan kamera.",
       "accessFailed": "Gagal mengakses kamera. Periksa perangkat/izin/HTTPS."
+    }
+  },
+  "common": {
+    "guest": "Tamu",
+    "profile": "Profil",
+    "logout": "Logout",
+    "cancel": "Batal",
+    "language": "Bahasa"
+  },
+  "visitorSelection": {
+    "topbar": {
+      "signedInAs": "Masuk sebagai"
+    },
+    "header": "Manajemen Tamu",
+    "subtitle": "Pilih opsi untuk melanjutkan",
+    "cards": {
+      "register": {
+        "title": "Registrasi Tamu",
+        "desc": "Daftarkan tamu baru dan buat catatan masuk untuk tamu yang berkunjung"
+      },
+      "history": {
+        "title": "Riwayat Registrasi",
+        "desc": "Lihat dan kelola seluruh catatan registrasi tamu dan riwayat masuk"
+      }
+    },
+    "actions": {
+      "getStarted": "Mulai",
+      "viewHistory": "Lihat Riwayat"
+    },
+    "footer": "✨ Sistem Manajemen Tamu yang Aman & Efisien ✨",
+    "logoutConfirm": {
+      "title": "Keluar dari sesi ini?",
+      "body": "Anda akan keluar dari aplikasi dan perlu masuk kembali."
+    }
+  },
+  "forgot": {
+    "title": "Pulihkan Akun",
+    "logoAlt": "Logo",
+    "fields": {
+      "username": {
+        "label": "Username",
+        "placeholder": "Masukkan username"
+      },
+      "staffId": {
+        "label": "ID Petugas",
+        "placeholder": "Masukkan ID petugas"
+      },
+      "newPassword": {
+        "label": "Password Baru",
+        "placeholder": "Masukkan password baru"
+      },
+      "confirmPassword": {
+        "label": "Konfirmasi Password",
+        "placeholder": "Konfirmasi password baru"
+      }
+    },
+    "hints": {
+      "passwordRule": "Password minimal 8 karakter"
+    },
+    "buttons": {
+      "submit": "Reset Password",
+      "submitting": "Memproses reset password..."
+    },
+    "toast": {
+      "mismatch": {
+        "title": "Password Tidak Sama",
+        "desc": "Password dan konfirmasi tidak cocok. Coba lagi."
+      },
+      "success": {
+        "title": "Reset Password Berhasil",
+        "desc": "Password Anda berhasil diperbarui."
+      }
+    },
+    "a11y": {
+      "showPassword": "Tampilkan password",
+      "hidePassword": "Sembunyikan password"
     }
   }
 }
