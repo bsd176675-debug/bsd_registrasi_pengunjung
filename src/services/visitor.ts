@@ -1,3 +1,4 @@
+import http from "@/lib/http";
 import axios from "axios";
 
 const webService = import.meta.env.VITE_API_BASE_URL;
@@ -17,18 +18,22 @@ export function ApiSearchResident<T>(params: T) {
   return res;
 }
 
+// export function ApiGuestRegister<T>(payload: T) {
+//   const url = webService + "public/master/guest-register-v2";
+//   const res = axios({
+//     method: "POST",
+//     data: payload,
+//     url: url,
+//     headers: {
+//       "Content-Type": "application/json",
+//       "x-api-key": secretKey,
+//     },
+//   });
+//   return res;
+// }
+
 export function ApiGuestRegister<T>(payload: T) {
-  const url = webService + "public/master/guest-register-v2";
-  const res = axios({
-    method: "POST",
-    data: payload,
-    url: url,
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": secretKey,
-    },
-  });
-  return res;
+  return http.post("master-resident/guest-register-v2", payload);
 }
 
 export function ApiGuestUpdate<T>(id: string, payload: T) {
