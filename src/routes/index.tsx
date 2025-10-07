@@ -6,6 +6,7 @@ import VisitorSelectionPage from "@/Pages/visition-selection/VisitorSelection";
 import RegistrationForm from "@/Pages/Auth/Register";
 import ForgotPasswordForm from "@/Pages/Auth/ForgotPassword";
 import PetugasProfilePage from "@/Pages/Profile/ProfilePage";
+import VisitorsList from "@/Pages/VisitorLog/VisitorLog";
 
 const HomePage = lazy(() => import("../Pages/HomePage/HomePage"));
 const GuestRegistrationForm = lazy(
@@ -41,6 +42,10 @@ function RoutesElement() {
     {
       element: <RequireAuth />,
       children: [{ path: "/profile", element: <PetugasProfilePage /> }],
+    },
+    {
+      element: <RequireAuth />,
+      children: [{ path: "/visitor-history", element: <VisitorsList /> }],
     },
   ]);
 

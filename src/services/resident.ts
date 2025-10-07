@@ -14,3 +14,7 @@ export function ApiUpdateProfile<T>(personId: string, payload: T) {
     payload
   );
 }
+
+export function ApiLogRegisterGuest<T>(params: T) {
+  return http.get("master-resident/visitor", { params });
+}

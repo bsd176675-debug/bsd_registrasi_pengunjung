@@ -16,7 +16,7 @@ function getAuthToken(): string | null {
     const raw = Cookies.get("auth_data");
     if (!raw) return null;
     const obj = JSON.parse(raw);
-    return obj?.token ?? obj?.access_token ?? null;
+    return obj?.token ?? null;
   } catch {
     return null;
   }
