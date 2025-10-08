@@ -43,9 +43,12 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
   (res) => res,
   async (err) => {
+    if (err?.config?.url?.includes("auth/change-password-security")) {
+      return Promise.reject(err);
+    }
     if (err?.response?.status === 401) {
       clearAuthCookie();
-      window.location.assign("/login");
+      window.location.assign("/");
     }
     return Promise.reject(err);
   }

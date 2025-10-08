@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import type React from "react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ import { ApiChangePassword, ApiGetMe } from "@/services/auth";
 import { FourSquare } from "react-loading-indicators";
 import Cookies from "js-cookie";
 import { ApiChangeImage, ApiUpdateProfile } from "@/services/resident";
+import axios from "axios";
 
 const INITIAL_DATA = {
   id: "",
@@ -221,6 +223,20 @@ export default function PetugasProfilePage() {
     }
   };
 
+  function normalizeApiError(data: any, fallback = "Terjadi kesalahan") {
+    if (!data) return fallback;
+    if (typeof data.message === "string") return data.message;
+
+    const collect = (obj: any) =>
+      obj && typeof obj === "object"
+        ? Object.values(obj).flat().map(String).filter(Boolean)
+        : [];
+
+    const msgs = [...collect(data.message), ...collect(data.errors)];
+
+    return msgs[0] || fallback;
+  }
+
   const handlePasswordSubmit = async () => {
     if (!isPasswordFormValid()) return;
 
@@ -233,7 +249,7 @@ export default function PetugasProfilePage() {
         new_password: passwordForm.new,
       });
       if (response?.status !== 200) {
-        throw new Error(response?.message || "Gagal mengganti password");
+        throw new Error(response);
       }
       toast.success(response?.message || "Password berhasil diganti");
       setPasswordDialogOpen(false);
@@ -242,8 +258,14 @@ export default function PetugasProfilePage() {
         Cookies.remove("auth_data");
         navigate("/");
       }, 1000);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response) {
+        toast.error(
+          normalizeApiError(error.response?.data, "Gagal mengganti password")
+        );
+      } else {
+        toast.error(error instanceof Error ? error.message : String(error));
+      }
     } finally {
       setIsLoading(false);
     }

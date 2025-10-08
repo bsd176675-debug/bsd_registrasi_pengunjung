@@ -191,20 +191,20 @@ const VisitorSelectionPage = () => {
                         alignOffset={-4}
                       >
                         <DropdownMenuItem
+                          onClick={() => i18n.changeLanguage("in")}
+                          className="gap-2"
+                        >
+                          <span className="text-sm">Indonesia</span>
+                          {i18n.language === "id" && (
+                            <Check className="ml-auto h-4 w-4" />
+                          )}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
                           onClick={() => i18n.changeLanguage("en")}
                           className="gap-2"
                         >
                           <span className="text-sm">English</span>
                           {i18n.language === "en" && (
-                            <Check className="ml-auto h-4 w-4" />
-                          )}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => i18n.changeLanguage("id")}
-                          className="gap-2"
-                        >
-                          <span className="text-sm">Indonesia</span>
-                          {i18n.language === "id" && (
                             <Check className="ml-auto h-4 w-4" />
                           )}
                         </DropdownMenuItem>
