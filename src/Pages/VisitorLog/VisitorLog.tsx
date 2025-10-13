@@ -1,3 +1,5 @@
+/* eslint-disable react-hooks/exhaustive-deps */
+/* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -7,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import socket from "@/socket/socket";
 import {
   Dialog,
   DialogContent,
@@ -29,9 +32,14 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowLeft,
+  Loader2,
+  RefreshCw,
+  AlertTriangle,
 } from "lucide-react";
 import { ApiLogRegisterGuest } from "@/services/resident";
 import { useNavigate } from "react-router";
+import http from "@/lib/http";
+import { v4 as uuidv4 } from "uuid";
 
 const IMAGE_BASE = import.meta.env.VITE_API_BASE_IMAGE;
 
@@ -174,6 +182,18 @@ function isValidDateStr(s?: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(s);
 }
 
+// Helper function to check if expired_at has passed
+function isExpired(expiredAt?: string | null): boolean {
+  if (!expiredAt) return false;
+  try {
+    const expiredDate = new Date(expiredAt);
+    const now = new Date();
+    return expiredDate < now;
+  } catch {
+    return false;
+  }
+}
+
 const VisitorsList = () => {
   // filters (raw)
   const [query, setQuery] = useState("");
@@ -187,15 +207,187 @@ const VisitorsList = () => {
   // data state
   const [rows, setRows] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
+
+  // DETAIL (raw API + collapsed untuk UI)
+  const [detailData, setDetailData] = useState<any[]>([]);
+  const [detailDevices, setDetailDevices] = useState<any[]>([]);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [errMsg, setErrMsg] = useState("");
   const [totalRecords, setTotalRecords] = useState<number | null>(null);
   const [totalPages, setTotalPages] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState(false);
+
+  // sync states
+  const [isSyncAllLoading, setIsSyncAllLoading] = useState(false);
+  const [loadingIds, setLoadingIds] = useState<Set<string>>(new Set());
+
+  // job & alias tracking (ref supaya stabil)
+  const activeJobIdsRef = useRef<Set<string>>(new Set());
+  const jobTargetsRef = useRef<Record<string, Set<string>>>({});
+  const aliasesRef = useRef<Record<string, Set<string>>>({});
+  const detailDevicesRef = useRef<any[]>([]);
+  useEffect(() => {
+    detailDevicesRef.current = detailDevices;
+  }, [detailDevices]);
+
   const navigate = useNavigate();
 
   // request version to ignore stale responses
   const reqIdRef = useRef(0);
+
+  // Check if visitor is expired
+  const isVisitorExpired = selected?.resident_houses?.[0]?.expired_at
+    ? isExpired(selected.resident_houses[0].expired_at)
+    : false;
+
+  // ===== Helpers (di dalam komponen) =====
+  const norm = (x: any) => (x == null ? "" : String(x).trim().toLowerCase());
+  const parseDate = (v: any) => {
+    if (!v) return null;
+    const d = new Date(String(v).replace(" ", "T"));
+    return isNaN(d.getTime()) ? null : d;
+  };
+  const bestTs = (r: any) =>
+    parseDate(r?.synced_at) ||
+    parseDate(r?.updated_at) ||
+    parseDate(r?.created_at) ||
+    new Date(0);
+
+  const deviceKey = (dev: any, rec: any) =>
+    String(
+      dev?.device_id || dev?.device_num || dev?.serial_number || rec?.id || ""
+    );
+
+  const collapseLatest = (records: any[]) => {
+    const latest: Record<string, any> = {};
+    for (const rec of records) {
+      const dev = rec?.device || {};
+      const key = deviceKey(dev, rec);
+      if (!key) continue;
+      const ts = bestTs(rec);
+      const prev = latest[key];
+      if (!prev || ts > (prev._ts as Date)) latest[key] = { ...rec, _ts: ts };
+    }
+    return Object.entries(latest)
+      .map(([key, rec]: any) => {
+        const dev = rec.device || {};
+        const raw = String(rec.sync_status || "").toLowerCase();
+        const normalizedStatus = ["synced", "success", "ok", "done"].includes(
+          raw
+        )
+          ? "synced"
+          : ["failed", "error", "fail"].includes(raw)
+          ? "failed"
+          : "pending";
+        return {
+          ...rec,
+          _key: key,
+          normalizedStatus, // 'synced' | 'failed' | 'pending'
+          _last: bestTs(rec), // Date
+          _name:
+            dev.device_name ||
+            dev.device_id ||
+            dev.serial_number ||
+            dev.device_num ||
+            "Perangkat",
+          _ip: dev.ip_address || "-",
+          _type: dev.device_type || "-",
+        };
+      })
+      .sort((a: any, b: any) => {
+        const rank = (s: string) =>
+          s === "failed" ? 0 : s === "synced" ? 1 : 2;
+        const r = rank(a.normalizedStatus) - rank(b.normalizedStatus);
+        return r !== 0
+          ? r
+          : String(a._name).localeCompare(String(b._name), "id-ID", {
+              sensitivity: "base",
+            });
+      });
+  };
+
+  const buildAliases = (items: any[]) => {
+    const map: Record<string, Set<string>> = {};
+    for (const it of items) {
+      const dev = it?.device || {};
+      const ip = norm(dev.ip_address);
+      map[it._key] = new Set(
+        [
+          norm(it._key),
+          norm(dev.device_id),
+          norm(dev.device_num),
+          norm(dev.serial_number),
+          ip,
+          ip ? `ip:${ip}` : "",
+        ].filter(Boolean)
+      );
+    }
+    aliasesRef.current = map;
+  };
+
+  const buildDevicePayload = (it: any) => {
+    const dev = it?.device || {};
+    const allowed = new Set([
+      "id",
+      "device_id",
+      "device_name",
+      "ip_address",
+      "device_type",
+      "device_num",
+      "serial_number",
+      "product_key",
+      "device_secret",
+      "mac",
+      "channel_id",
+      "channel_type",
+      "event",
+      "is_active",
+      "is_gate",
+      "username",
+      "password",
+      "request_id",
+      "sign",
+      "timestamp",
+      "version",
+    ]);
+    const sanitized: any = {};
+    Object.entries(dev).forEach(([k, v]) => {
+      if (allowed.has(k)) sanitized[k] = v;
+    });
+    // remove sensitive
+    delete sanitized.username;
+    delete sanitized.password;
+    delete sanitized.device_secret;
+
+    sanitized.device_id = String(sanitized.device_id ?? it._key);
+    return sanitized;
+  };
+
+  const findIndexByAlias = (
+    deviceIdFromEvent?: string,
+    targetIds?: Set<string> | null
+  ) => {
+    const key = norm(deviceIdFromEvent);
+    if (!key) return -1;
+    const list = detailDevicesRef.current;
+    if (targetIds && targetIds.size) {
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i];
+        if (!targetIds.has(it._key)) continue;
+        const aliases = aliasesRef.current[it._key] || new Set<string>();
+        if (aliases.has(key)) return i;
+      }
+    }
+    for (let i = 0; i < list.length; i++) {
+      const aliases = aliasesRef.current[list[i]._key] || new Set<string>();
+      if (aliases.has(key)) return i;
+    }
+    return -1;
+  };
+
+  const isSocketConnected = () => (socket as any)?.connected === true;
 
   // 1) Debounce query & date only once
   useEffect(() => {
@@ -211,7 +403,7 @@ const VisitorsList = () => {
     setPage(1);
   }, [debouncedQuery, debouncedDate]);
 
-  // 3) Single source of truth for fetching
+  // 3) Single source of truth for fetching LIST
   useEffect(() => {
     const myId = ++reqIdRef.current;
 
@@ -281,6 +473,239 @@ const VisitorsList = () => {
     load();
   }, [page, perPage, debouncedQuery, debouncedDate]);
 
+  // 4) Fetch DETAIL saat dialog dibuka atau person_id berubah
+  useEffect(() => {
+    if (!selected?.person_id) {
+      setDetailData([]);
+      setDetailDevices([]);
+      return;
+    }
+
+    async function fetchDetail() {
+      setLoadingDetail(true);
+      try {
+        const res = await http.get("public/log/resident-device-status", {
+          params: {
+            personId: selected.person_id,
+            isNotPaginate: true,
+          },
+        });
+        const data = res?.data || {};
+        const items = data?.records || data?.data || [];
+        setDetailData(Array.isArray(items) ? items : []);
+
+        const collapsed = collapseLatest(Array.isArray(items) ? items : []);
+        setDetailDevices(collapsed);
+        buildAliases(collapsed);
+      } catch (e: any) {
+        console.error("Failed to fetch detail:", e);
+        setDetailData([]);
+        setDetailDevices([]);
+        buildAliases([]);
+      } finally {
+        setLoadingDetail(false);
+      }
+    }
+
+    fetchDetail();
+  }, [selected?.person_id]);
+
+  // 5) Bind socket listeners selama dialog terbuka
+  useEffect(() => {
+    if (!selected?.person_id) return;
+
+    const onProgress = (data: any) => {
+      if (!data || typeof data !== "object") return;
+
+      const personIdEvt = data?.personId?.toString?.();
+      if (personIdEvt && personIdEvt !== String(selected.person_id)) return;
+
+      const jobId = data?.jobId?.toString?.();
+      if (
+        activeJobIdsRef.current.size &&
+        jobId &&
+        !activeJobIdsRef.current.has(jobId)
+      )
+        return;
+
+      const deviceIdFromEvent = data?.deviceId?.toString?.() || "";
+      const status = (data?.status ?? "").toString().toLowerCase();
+      const message = data?.message?.toString?.();
+      const syncedAt = data?.syncedAt?.toString?.();
+
+      const idx = findIndexByAlias(
+        deviceIdFromEvent,
+        jobId ? jobTargetsRef.current[jobId] : null
+      );
+
+      if (status === "queued" || status === "working") {
+        if (idx !== -1) {
+          setLoadingIds(
+            (s) => new Set([...s, detailDevicesRef.current[idx]._key])
+          );
+        }
+        return;
+      }
+
+      if (status === "success" || status === "failed") {
+        if (idx !== -1) {
+          setDetailDevices((prev) => {
+            const copy = [...prev];
+            const old = copy[idx];
+            copy[idx] = {
+              ...old,
+              normalizedStatus: status === "success" ? "synced" : "failed",
+              sync_status: status,
+              _last: parseDate(syncedAt) || new Date(),
+              sync_message:
+                status === "failed"
+                  ? message || "Gagal sinkron."
+                  : old.sync_message,
+            };
+            return copy;
+          });
+          setLoadingIds((s) => {
+            const next = new Set(s);
+            next.delete(detailDevicesRef.current[idx]._key);
+            return next;
+          });
+        }
+      }
+    };
+
+    const onDone = (data: any) => {
+      const personIdEvt = data?.personId?.toString?.();
+      if (personIdEvt && personIdEvt !== String(selected.person_id)) return;
+
+      setIsSyncAllLoading(false);
+
+      const jobId = data?.jobId?.toString?.();
+      if (jobId) {
+        activeJobIdsRef.current.delete(jobId);
+        const targets = jobTargetsRef.current[jobId];
+        if (targets && targets.size) {
+          setLoadingIds((s) => {
+            const next = new Set(s);
+            targets.forEach((t) => next.delete(t));
+            return next;
+          });
+        }
+        delete jobTargetsRef.current[jobId];
+      }
+
+      const summary = data?.summary || {};
+      console.log(
+        `Sync selesai • sukses: ${summary.success ?? 0}, gagal: ${
+          summary.failed ?? 0
+        }`
+      );
+    };
+
+    const onError = (data: any) => {
+      setIsSyncAllLoading(false);
+      setLoadingIds(new Set());
+      console.error(String(data ?? "Terjadi kesalahan sinkronisasi."));
+    };
+
+    socket.on("resident:sync:progress", onProgress);
+    socket.on("resident:sync:done", onDone);
+    socket.on("resident:sync:error", onError);
+
+    return () => {
+      socket.off("resident:sync:progress", onProgress);
+      socket.off("resident:sync:done", onDone);
+      socket.off("resident:sync:error", onError);
+    };
+  }, [selected?.person_id]);
+
+  // 6) Actions
+  const handleSyncOne = (dev: any) => {
+    if (isVisitorExpired) {
+      return alert("Tidak dapat melakukan sinkronisasi. Akses sudah expired.");
+    }
+
+    if (!isSocketConnected())
+      return alert("Koneksi terputus. Silakan coba lagi.");
+
+    const reqId = uuidv4();
+    const residentPayload = { ...selected };
+
+    const devicePayload = buildDevicePayload(dev);
+
+    setLoadingIds((s) => new Set([...s, dev._key]));
+
+    socket.emit(
+      "resident:sync",
+      { requestId: reqId, resident: residentPayload, device: devicePayload },
+      (ack: any) => {
+        const accepted =
+          ack && typeof ack === "object" ? ack.accepted === true : false;
+        if (accepted) {
+          const jobId = ack?.jobId ? String(ack.jobId) : null;
+          if (jobId) {
+            activeJobIdsRef.current.add(jobId);
+            jobTargetsRef.current[jobId] = new Set([dev._key]);
+          }
+        } else {
+          setLoadingIds((s) => {
+            const next = new Set(s);
+            next.delete(dev._key);
+            return next;
+          });
+          alert((ack && ack.error) || "Permintaan ditolak.");
+        }
+      }
+    );
+  };
+
+  const handleSyncAll = () => {
+    if (isVisitorExpired) {
+      return alert("Tidak dapat melakukan sinkronisasi. Akses sudah expired.");
+    }
+
+    if (!isSocketConnected())
+      return alert("Koneksi terputus. Silakan coba lagi.");
+
+    const targets = detailDevicesRef.current.filter(
+      (d) => d.normalizedStatus === "failed" && !loadingIds.has(d._key)
+    );
+    if (!targets.length) return alert("Semua perangkat sudah tersinkron.");
+
+    const reqId = uuidv4();
+    const residentPayload = { person_id: selected.person_id };
+    const devicesPayload = targets.map((d) => buildDevicePayload(d));
+
+    setIsSyncAllLoading(true);
+    setLoadingIds((s) => new Set([...s, ...targets.map((t: any) => t._key)]));
+
+    socket.emit(
+      "resident:sync",
+      { requestId: reqId, resident: residentPayload, devices: devicesPayload },
+      (ack: any) => {
+        const accepted =
+          ack && typeof ack === "object" ? ack.accepted === true : false;
+        if (accepted) {
+          const jobId = ack?.jobId ? String(ack.jobId) : null;
+          if (jobId) {
+            activeJobIdsRef.current.add(jobId);
+            jobTargetsRef.current[jobId] = new Set(
+              targets.map((t: any) => t._key)
+            );
+          }
+        } else {
+          setIsSyncAllLoading(false);
+          setLoadingIds((s) => {
+            const next = new Set(s);
+            targets.forEach((t: any) => next.delete(t._key));
+            return next;
+          });
+          alert((ack && ack.error) || "Permintaan ditolak.");
+        }
+      }
+    );
+  };
+
+  // ===== Derived pagination flags
   const total = totalRecords ?? rows.length;
   const canPrev = page > 1 && !loading;
   const canNext = hasMore && !loading;
@@ -503,11 +928,18 @@ const VisitorsList = () => {
                         </div>
                       </div>
                     </CardHeader>
-
                     <CardContent className="pt-0 space-y-3 relative">
                       <div className="flex flex-wrap items-center gap-2">
                         <TypeBadge t={v?.access_type} />
                         <StatusBadge status={v?.access_status} />
+                        {/* Badge Expired */}
+                        {v?.resident_houses?.[0]?.expired_at &&
+                          isExpired(v.resident_houses[0].expired_at) && (
+                            <Badge className="bg-red-50 text-red-700 border border-red-200 rounded-full font-medium px-3 py-1 flex items-center gap-1.5">
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              EXPIRED
+                            </Badge>
+                          )}
                       </div>
 
                       {v?.resident_houses?.length > 0 && (
@@ -531,6 +963,22 @@ const VisitorsList = () => {
                           </div>
                         </div>
                       )}
+
+                      {/* Peringatan Expired (opsional, lebih detail) */}
+                      {v?.resident_houses?.[0]?.expired_at &&
+                        isExpired(v.resident_houses[0].expired_at) && (
+                          <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2">
+                            <AlertTriangle className="h-3.5 w-3.5 text-red-600 flex-shrink-0 mt-0.5" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-medium text-red-700">
+                                Akses expired pada{" "}
+                                {formatDateTime(
+                                  v.resident_houses[0].expired_at
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                        )}
 
                       <div className="flex items-center gap-2 text-xs text-slate-500 pt-2 border-t border-slate-100">
                         <Clock className="h-3.5 w-3.5 shrink-0" />
@@ -614,119 +1062,305 @@ const VisitorsList = () => {
                 </DialogHeader>
 
                 <div className="px-6 sm:px-8 pb-8">
-                  <div className="flex items-start gap-4 sm:gap-5 -mt-8 mb-6 pt-10">
-                    <Avatar className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 ring-4 ring-white shadow-xl">
-                      {getVisitorImage(selected) ? (
-                        <AvatarImage
-                          src={getVisitorImage(selected)}
-                          alt={selected.full_name}
-                        />
-                      ) : null}
-                      <AvatarFallback className="text-lg sm:text-xl font-bold bg-gradient-to-br from-blue-500 to-indigo-600 text-white">
-                        {initials(selected.full_name)}
-                      </AvatarFallback>
-                    </Avatar>
+                  <>
+                    <div className="flex items-start gap-4 sm:gap-5 -mt-8 mb-6 pt-10">
+                      <Avatar className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 ring-4 ring-white shadow-xl">
+                        {getVisitorImage(selected) ? (
+                          <AvatarImage
+                            src={getVisitorImage(selected)}
+                            alt={selected.full_name}
+                          />
+                        ) : null}
+                        <AvatarFallback className="text-lg sm:text-xl font-bold bg-gradient-to-br from-blue-500 to-indigo-600 text-white">
+                          {initials(selected.full_name)}
+                        </AvatarFallback>
+                      </Avatar>
 
-                    <div className="min-w-0 flex-1 pt-2">
-                      <h3 className="text-xl sm:text-2xl font-bold text-slate-800 mb-2 truncate">
-                        {selected.full_name}
-                      </h3>
-                      <div className="flex flex-wrap items-center gap-2 mb-3">
-                        <TypeBadge t={selected.access_type} />
-                        <StatusBadge status={selected.access_status} />
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-slate-600">
-                        <User className="h-4 w-4 shrink-0" />
-                        <span className="truncate">
-                          Person ID: {selected.person_id}
-                        </span>
+                      <div className="min-w-0 flex-1 pt-2">
+                        <h3 className="text-xl sm:text-2xl font-bold text-slate-800 mb-2 truncate">
+                          {selected.full_name}
+                        </h3>
+                        <div className="flex flex-wrap items-center gap-2 mb-3">
+                          <TypeBadge t={selected.access_type} />
+                          <StatusBadge status={selected.access_status} />
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-slate-600">
+                          <User className="h-4 w-4 shrink-0" />
+                          <span className="truncate">
+                            Person ID: {selected.person_id}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <Separator className="my-6" />
+                    <Separator className="my-6" />
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-                    <DetailItem
-                      label="Alamat/Hunian"
-                      icon={MapPin}
-                      iconColor="text-blue-600"
-                    >
-                      {selected.resident_houses?.length ? (
-                        <div className="flex flex-wrap gap-2">
-                          {selected.resident_houses.map((rh: any) => (
-                            <Badge
-                              key={rh.id}
-                              className="bg-blue-50 text-blue-700 border border-blue-200 rounded-full font-medium"
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                      <DetailItem
+                        label="Alamat/Hunian"
+                        icon={MapPin}
+                        iconColor="text-blue-600"
+                      >
+                        {selected.resident_houses?.length ? (
+                          <div className="flex flex-wrap gap-2">
+                            {selected.resident_houses.map((rh: any) => (
+                              <Badge
+                                key={rh.id}
+                                className="bg-blue-50 text-blue-700 border border-blue-200 rounded-full font-medium"
+                              >
+                                {rh?.house?.house_code || "-"}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-slate-500">-</span>
+                        )}
+                      </DetailItem>
+
+                      <DetailItem
+                        label="Expired At"
+                        icon={Clock}
+                        iconColor="text-amber-600"
+                      >
+                        {selected.resident_houses?.[0]?.expired_at
+                          ? formatDateTime(
+                              selected.resident_houses[0].expired_at
+                            )
+                          : "-"}
+                      </DetailItem>
+
+                      <DetailItem
+                        label="Residence Type"
+                        icon={Info}
+                        iconColor="text-purple-600"
+                      >
+                        <span className="capitalize">
+                          {selected.resident_houses?.[0]?.residence_type || "-"}
+                        </span>
+                      </DetailItem>
+
+                      <DetailItem
+                        label="Residence Status"
+                        icon={CheckCircle2}
+                        iconColor="text-emerald-600"
+                      >
+                        <span className="capitalize">
+                          {selected.resident_houses?.[0]?.residence_status ||
+                            "-"}
+                        </span>
+                      </DetailItem>
+
+                      <DetailItem
+                        label="Approval Status"
+                        icon={CheckCircle2}
+                        iconColor="text-green-600"
+                      >
+                        <span className="capitalize">
+                          {selected.resident_houses?.[0]?.approval_status ||
+                            "-"}
+                        </span>
+                      </DetailItem>
+
+                      <DetailItem
+                        label="Dibuat oleh"
+                        icon={User}
+                        iconColor="text-indigo-600"
+                      >
+                        {selected.resident_houses?.[0]?.created_by?.full_name ||
+                          "-"}
+                      </DetailItem>
+                    </div>
+
+                    <Separator className="my-6" />
+
+                    {/* Status Sinkronisasi Perangkat */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h4 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                          <Info className="h-5 w-5 text-blue-600" />
+                          Status Sinkronisasi Perangkat
+                        </h4>
+                        <Button
+                          size="sm"
+                          className="rounded-full"
+                          onClick={handleSyncAll}
+                          disabled={
+                            isVisitorExpired ||
+                            isSyncAllLoading ||
+                            detailDevices.filter(
+                              (d: any) =>
+                                d.normalizedStatus === "failed" &&
+                                !loadingIds.has(d._key)
+                            ).length === 0
+                          }
+                        >
+                          {isSyncAllLoading ? (
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-4 w-4 mr-2" />
+                          )}
+                          {isSyncAllLoading ? "Menyinkron..." : "Sync Semua"}
+                        </Button>
+                      </div>
+
+                      {/* Warning Banner jika expired */}
+                      {isVisitorExpired && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="p-4 rounded-2xl bg-red-50 border-2 border-red-200 flex items-start gap-3"
+                        >
+                          <AlertTriangle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+                          <div className="flex-1">
+                            <h5 className="font-semibold text-red-800 mb-1">
+                              Akses Telah Expired
+                            </h5>
+                            <p className="text-sm text-red-700">
+                              Sinkronisasi tidak dapat dilakukan karena waktu
+                              akses pengunjung telah berakhir pada{" "}
+                              {formatDateTime(
+                                selected.resident_houses?.[0]?.expired_at
+                              )}
+                            </p>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {loadingDetail ? (
+                        <div className="space-y-3">
+                          {[1, 2, 3].map((i) => (
+                            <Card
+                              key={i}
+                              className="rounded-2xl border-slate-200 bg-white"
                             >
-                              {rh?.house?.house_code || "-"}
-                            </Badge>
+                              <CardContent className="p-4">
+                                <div className="flex items-start justify-between gap-3 mb-3">
+                                  <div className="flex-1 space-y-2">
+                                    <SkeletonLine className="h-4 w-2/3" />
+                                    <SkeletonLine className="h-3 w-1/2" />
+                                    <SkeletonLine className="h-3 w-1/3" />
+                                  </div>
+                                  <div className="space-y-2">
+                                    <div className="h-6 w-16 rounded-full bg-slate-200/70 animate-pulse" />
+                                    <div className="h-6 w-12 rounded-full bg-slate-200/70 animate-pulse" />
+                                  </div>
+                                </div>
+                                <SkeletonLine className="h-8 w-full mb-2" />
+                                <SkeletonLine className="h-3 w-1/2" />
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      ) : detailDevices.length > 0 ? (
+                        <div className="space-y-3">
+                          {detailDevices.map((device: any) => (
+                            <Card
+                              key={device._key}
+                              className={`rounded-2xl border-slate-200 bg-white hover:shadow-md transition-shadow ${
+                                isVisitorExpired ? "opacity-60" : ""
+                              }`}
+                            >
+                              <CardContent className="p-4">
+                                <div className="flex items-start justify-between gap-3 mb-3">
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-semibold text-slate-800 mb-1">
+                                      {device._name || "-"}
+                                    </div>
+                                    <div className="text-xs text-slate-500 space-y-0.5">
+                                      <div className="flex items-center gap-1.5">
+                                        <MapPin className="h-3 w-3 shrink-0" />
+                                        <span className="truncate">
+                                          {device._ip || "-"}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5">
+                                        <Info className="h-3 w-3 shrink-0" />
+                                        <span className="truncate">
+                                          ID:{" "}
+                                          {device?.device?.device_id ||
+                                            device._key ||
+                                            "-"}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2">
+                                    <Badge
+                                      className={`text-xs ${
+                                        device.normalizedStatus === "synced"
+                                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                          : device.normalizedStatus ===
+                                            "pending"
+                                          ? "bg-amber-50 text-amber-700 border-amber-200"
+                                          : "bg-rose-50 text-rose-700 border-rose-200"
+                                      } border rounded-full`}
+                                    >
+                                      {device.sync_status || "-"}
+                                    </Badge>
+
+                                    <Button
+                                      size="sm"
+                                      className="rounded-full"
+                                      onClick={() => handleSyncOne(device)}
+                                      disabled={
+                                        isVisitorExpired ||
+                                        loadingIds.has(device._key)
+                                      }
+                                      title={
+                                        isVisitorExpired
+                                          ? "Akses telah expired"
+                                          : ""
+                                      }
+                                    >
+                                      {loadingIds.has(device._key) ? (
+                                        <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                      ) : null}
+                                      {loadingIds.has(device._key)
+                                        ? "Menyinkron..."
+                                        : "Sync"}
+                                    </Button>
+                                  </div>
+                                </div>
+
+                                <div className="text-xs text-slate-600 bg-slate-50 rounded-lg p-2.5 mb-2">
+                                  {device.sync_message || "-"}
+                                </div>
+
+                                {device._last && (
+                                  <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                                    <Clock className="h-3 w-3 shrink-0" />
+                                    <span>
+                                      Synced:{" "}
+                                      {formatDateTime(
+                                        device._last.toISOString()
+                                      )}
+                                    </span>
+                                  </div>
+                                )}
+                              </CardContent>
+                            </Card>
                           ))}
                         </div>
                       ) : (
-                        <span className="text-slate-500">-</span>
+                        <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center">
+                          <p className="text-sm text-slate-500">
+                            Tidak ada data sinkronisasi perangkat
+                          </p>
+                        </div>
                       )}
-                    </DetailItem>
-
-                    <DetailItem
-                      label="Expired At"
-                      icon={Clock}
-                      iconColor="text-amber-600"
-                    >
-                      {selected.resident_houses?.[0]?.expired_at
-                        ? formatDateTime(selected.resident_houses[0].expired_at)
-                        : "-"}
-                    </DetailItem>
-
-                    <DetailItem
-                      label="Residence Type"
-                      icon={Info}
-                      iconColor="text-purple-600"
-                    >
-                      <span className="capitalize">
-                        {selected.resident_houses?.[0]?.residence_type || "-"}
-                      </span>
-                    </DetailItem>
-
-                    <DetailItem
-                      label="Residence Status"
-                      icon={CheckCircle2}
-                      iconColor="text-emerald-600"
-                    >
-                      <span className="capitalize">
-                        {selected.resident_houses?.[0]?.residence_status || "-"}
-                      </span>
-                    </DetailItem>
-
-                    <DetailItem
-                      label="Approval Status"
-                      icon={CheckCircle2}
-                      iconColor="text-green-600"
-                    >
-                      <span className="capitalize">
-                        {selected.resident_houses?.[0]?.approval_status || "-"}
-                      </span>
-                    </DetailItem>
-
-                    <DetailItem
-                      label="Dibuat oleh"
-                      icon={User}
-                      iconColor="text-indigo-600"
-                    >
-                      {selected.resident_houses?.[0]?.created_by?.full_name ||
-                        "-"}
-                    </DetailItem>
-                  </div>
-
-                  <div className="mt-6 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                    <div className="flex items-center gap-2 text-sm text-slate-600">
-                      <Clock className="h-4 w-4 shrink-0" />
-                      <span className="font-medium">Dibuat:</span>
-                      <span className="truncate">
-                        {formatDateTime(selected.created_at)}
-                      </span>
                     </div>
-                  </div>
+
+                    <div className="mt-6 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                      <div className="flex items-center gap-2 text-sm text-slate-600">
+                        <Clock className="h-4 w-4 shrink-0" />
+                        <span className="font-medium">Dibuat:</span>
+                        <span className="truncate">
+                          {formatDateTime(selected.created_at)}
+                        </span>
+                      </div>
+                    </div>
+                  </>
                 </div>
               </div>
             )}
